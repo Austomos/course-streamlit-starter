@@ -1,0 +1,15 @@
+# x-bind-mount:
+#   &bind-mount
+#   volumes:
+#       - ./project/code:/project/code
+#       - ./project/data:/project/data
+#       - ./project/storage:/project/storage
+
+# services:
+#   app:
+#     <<: *bind-mount
+#     command: python -m streamlit run <path/to/streamlit/app.py>
+#   notebooks:
+#     volumes:
+#       &bind-mount
+#       - ./project/notebooks:/project/notebooks

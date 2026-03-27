@@ -1,0 +1,95 @@
+x-common:
+  environment:
+    &common-env
+    MYSQL_ROOT_PASSWORD: root1234
+    MYSQL_DATABASE: sandbox
+    MYSQL_USER: user
+    MYSQL_PASSWORD: pass
+    POSTGRES_USER: postgres
+    POSTGRES_DB: tasty-bytes
+    POSTGRES_PASSWORD: postgres1234
+
+x-python-common:
+  &python-common
+  image: dbaden/stli:latest
+  env_file: ./.env
+  depends_on:
+    mysql:
+      condition: service_healthy
+    postgres:
+      condition: service_healthy
+  volumes:
+    - app-code:/code
+    - app-data:/data
+    - app-notebooks:/notebooks
+    - app-storage:/storage
+
+services:
+  app:
+    <<: *python-common
+    command: 
+      - "python"
+      - "-m"
+      - "streamlit"
+      - "hello"
+    environment:
+      <<: *common-env
+    ports:
+      - 8501:8501
+  notebooks:
+    <<: *python-common
+    command:
+      - python
+      - -m
+      - jupyter
+      - lab
+      - --ip=0.0.0.0
+      - --no-browser
+      - --FileContentsManager.root_dir=/project
+      - --FileContentsManager.preferred_dir=/notebooks
+      - --ServerApp.terminado_settings={"shell_command":["/bin/bash"]}
+      - --ServerApp.token=''
+
+    environment:
+      <<: *common-env
+    ports:
+      - 8888:8888
+  mysql: 
+    image: dbaden/sakila
+    restart: always
+    environment:
+      <<: *common-env
+    ports:
+      - 3306:3306
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot1234"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres:
+    image: dbaden/stli-db:latest
+    restart: always
+    environment:
+      <<: *common-env
+    ports:
+      - 5432:5432
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  app-code:
+  app-data:
+  app-notebooks:
+  app-storage:
+  mysql-data:
+  pg-data:
+  
