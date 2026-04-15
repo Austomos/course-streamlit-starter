@@ -13,16 +13,11 @@ x-python-common:
   &python-common
   image: dbaden/stli:latest
   env_file: ./.env
-  depends_on:
-    mysql:
-      condition: service_healthy
-    postgres:
-      condition: service_healthy
   volumes:
-    - app-code:/code
-    - app-data:/data
-    - app-notebooks:/notebooks
-    - app-storage:/storage
+    - project:/project
+    # - ./secrets.toml:/home/debian/.streamlit/secrets.toml:ro
+    - ./secrets.toml:/project/.streamlit/secrets.toml:ro
+    # - ./.secrets/.ssh/:/home/debian/.ssh
 
 services:
   app:
@@ -54,6 +49,7 @@ services:
       <<: *common-env
     ports:
       - 8888:8888
+      - 8510:8501
   mysql: 
     image: dbaden/sakila
     restart: always
@@ -63,11 +59,7 @@ services:
       - 3306:3306
     volumes:
       - mysql-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot1234"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+
 
   postgres:
     image: dbaden/stli-db:latest
@@ -78,18 +70,39 @@ services:
       - 5432:5432
     volumes:
       - pg-data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
+    profiles:
+      - postgres
+
+
+  nginx:
+    image: dbaden/stli-proxy:latest
+    networks:
+      default:
+        aliases:
+          - app.local
+    profiles:
+      - keycloak
+    depends_on:
+      - app
+      - notebooks
+      - keycloak
+  keycloak:
+    image: dbaden/stli-oidc:latest
+    ports:
+      - 8080:8080
+    profiles:
+      - keycloak
+
+  chromium:
+    image: jlesage/chromium
+    ports:
+      - 5800:5800
+    profiles:
+      - keycloak
+
 
 volumes:
-  app-code:
-  app-data:
-  app-notebooks:
-  app-storage:
   mysql-data:
   pg-data:
+  project:
   
